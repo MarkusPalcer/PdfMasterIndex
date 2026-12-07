@@ -35,10 +35,10 @@ function updateWarningPanel(isWritable) {
 async function initializeVersionInfo() {
     try {
         const info = await $.get('/api/v1/version');
-        const display = info.sha ? `${info.version}-${info.sha}` : info.version;
+        const display = info.sha ? `${info.version}-${info.sha.substring(0, 7)}` : info.version;
         $('#version-info')
             .text(display)
-            .attr('title', display);
+            .attr('title', info.sha ? `${info.version}-${info.sha}` : info.version);
     } catch (err) {
         console.error("Failed to fetch application version:", err);
     }
