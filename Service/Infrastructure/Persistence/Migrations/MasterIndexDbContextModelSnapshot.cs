@@ -105,6 +105,9 @@ namespace PdfMasterIndex.Service.Infrastructure.Persistence.Migrations
                     b.Property<long>("DocumentPosition")
                         .HasColumnType("bigint");
 
+                    b.Property<int?>("Line")
+                        .HasColumnType("int");
+
                     b.Property<int>("Page")
                         .HasColumnType("int");
 

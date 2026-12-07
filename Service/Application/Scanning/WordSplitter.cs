@@ -7,107 +7,74 @@ public static class WordSplitter
 {
     public static void SplitWords(IEnumerable<Page> pages, WordHandler wordHandler)
     {
-        SplitWordsInternal(pages, wordHandler);
+        SplitWords(pages.Select(page => (page.Number, ContentOrderTextExtractor.GetText(page))), wordHandler);
     }
 
-    private static void SplitWordsInternal(IEnumerable<Page> pages, WordHandler wordHandler)
+    public static void SplitWords(IEnumerable<(int Page, string Text)> pages, WordHandler wordHandler)
     {
-        void CommitWord(ReadOnlySpan<char> text, int start, int end, Page page, ref uint positionInPage, ref uint positionInDocument,
-                        ref string prefix)
-        {
-            if (prefix.Length > 0)
-            {
-                var word = text[start..end];
-                var buffer = new char[prefix.Length + word.Length];
-                prefix.CopyTo(buffer);
-                word.CopyTo(buffer.AsSpan(prefix.Length));
-                wordHandler(buffer.AsSpan(), page.Number, positionInPage, positionInDocument);
-                prefix = string.Empty;
-            }
-            else
-            {
-                wordHandler(text[start..end], page.Number, positionInPage, positionInDocument);
-            }
-
-            positionInPage++;
-            positionInDocument++;
-        }
-
         var prefix = "";
         uint positionInDocument = 0;
+        uint wordPositionInDocument = 0;
+        uint wordPositionInPage = 0;
+        var wordPage = 0;
+        var wordLine = 0;
 
         foreach (var page in pages)
         {
-            var text = ContentOrderTextExtractor.GetText(page).ToLowerInvariant().AsSpan();
+            var text = page.Text.ToLowerInvariant().AsSpan();
             uint positionInPage = 0;
-            var start = 0;
-            var inWord = false;
-
-            // Scan the whole page
-            for (var i = 0; i < text.Length; i++)
+            var line = 1;
+            var i = 0;
+            while (i < text.Length)
             {
-                // If we haven't started a word yet, we start one if we encounter a letter
-                // else we ignore the current character
-                if (!inWord)
+                if (!char.IsLetter(text[i]))
                 {
-                    if (char.IsLetter(text[i]))
+                    if (text[i] == '\r')
                     {
-                        start = i;
-
-                        // Special case: A letter is at the end of a page: Then this letter is treated as a word
-                        if (i == text.Length - 1)
-                        {
-                            CommitWord(text, start, i, page, ref positionInPage, ref positionInDocument, ref prefix);
-                        }
-                        else
-                        {
-                            inWord = true;
-                        }
+                        line++;
+                        if (i + 1 < text.Length && text[i + 1] == '\n') i++;
                     }
-
+                    else if (text[i] == '\n') line++;
+                    i++;
                     continue;
                 }
 
-                // But in the special case of a hyphen, the word might be split over multiple lines
-                // so we will need to check if the hyphen is at the end of a line or of the whole page
-                // _then_ we need to remember the part of the word _before_ the hyphen for the next encountered word
-                // and prepend it to the first word of the next line or page
-
-                // We are in a word. We read a letter => continue word unless it's the last letter of the page
-                if (char.IsLetter(text[i]))
+                if (prefix.Length == 0)
                 {
-                    // Special case: A letter is at the end of a page: Then this marks the end of the word
-                    if (i == text.Length - 1)
-                    {
-                        CommitWord(text, start, i, page, ref positionInPage, ref positionInDocument, ref prefix);
-                        inWord = false;
-                    }
+                    wordPage = page.Page;
+                    wordLine = line;
+                    wordPositionInPage = positionInPage++;
+                    wordPositionInDocument = positionInDocument++;
+                }
 
+                var start = i;
+                while (i < text.Length && char.IsLetter(text[i])) i++;
+                if (i < text.Length && text[i] == '-' && (i == text.Length - 1 || FollowedByNewLine(text, i)))
+                {
+                    prefix += text[start..i].ToString();
+                    i++;
                     continue;
                 }
 
-                // We are in a word. We read a non-letter which is not a hyphen => finish word
-                if (text[i] != '-')
+                if (prefix.Length == 0)
                 {
-                    CommitWord(text, start, i, page, ref positionInPage, ref positionInDocument, ref prefix);
-                    inWord = false;
-                    continue;
+                    wordHandler(text[start..i], wordPage, wordLine, wordPositionInPage, wordPositionInDocument);
                 }
-
-                // We read a hyphen. If this is the end of the page or the end of a line, we store the word so far for the next page
-                if (i == text.Length - 1 || FollowedByNewLine(text, i))
+                else
                 {
-                    prefix = text[start..i].ToString();
+                    var word = prefix + text[start..i].ToString();
+                    wordHandler(word.AsSpan(), wordPage, wordLine, wordPositionInPage, wordPositionInDocument);
+                    prefix = "";
                 }
-
-
-                inWord = false;
             }
         }
+
+        if (prefix.Length > 0)
+            wordHandler(prefix.AsSpan(), wordPage, wordLine, wordPositionInPage, wordPositionInDocument);
     }
 
     /// <summary>
-    /// Returns true if the character at the given index is followed by a new line (depending on the current environment) 
+    /// Returns true if the character at the given index is followed by a CRLF, LF, or CR line break.
     /// </summary>
     private static bool FollowedByNewLine(ReadOnlySpan<char> text, int index)
     {
@@ -134,5 +101,5 @@ public static class WordSplitter
         return false;
     }
 
-    public delegate void WordHandler(ReadOnlySpan<char> word, int page, uint positionInPage, uint positionInDocument);
+    public delegate void WordHandler(ReadOnlySpan<char> word, int page, int line, uint positionInPage, uint positionInDocument);
 }

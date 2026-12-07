@@ -99,7 +99,10 @@ public class SearchController(IRepository repository) : ControllerBase
                     DocumentId = document.Key.Id,
                     DocumentName = document.Key.Name,
                     LinkPath = $"/api/v1/documents/{document.Key.Id}",
-                    Pages = document.Select(x => x.Page).Distinct().Order().ToList()
+                    Pages = document.Select(x => x.Page).Distinct().Order().ToList(),
+                    Occurrences = document.OrderBy(x => x.DocumentPosition)
+                                          .Select(x => new SearchResult.OccurrenceLocation(x.Page, x.Line))
+                                          .ToList()
                 });
             }
 

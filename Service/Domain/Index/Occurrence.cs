@@ -20,9 +20,14 @@ public class Occurrence
     public Guid DocumentId { get; set; }
     
     /// <summary>
-    /// The zero-based page that contains the word.
+    /// The one-based page on which the word starts.
     /// </summary>
     public int Page { get; set; }
+
+    /// <summary>
+    /// The one-based extracted-text line on which the word starts, or null for previously indexed occurrences.
+    /// </summary>
+    public int? Line { get; set; }
     
     /// <summary>
     /// The zero-based position of the word on the page.

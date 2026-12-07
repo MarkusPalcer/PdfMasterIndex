@@ -233,7 +233,7 @@ public class Scanner(IScanStatus status, IServiceScopeFactory scopeFactory, ILog
 
         var numberOfPages = pdf.NumberOfPages;
 
-        WordSplitter.SplitWords(pdf.GetPages(), (word, page, positionInPage, positionInDocument) =>
+        WordSplitter.SplitWords(pdf.GetPages(), (word, page, line, positionInPage, positionInDocument) =>
         {
             _cancellationSource.Token.ThrowIfCancellationRequested();
 
@@ -252,6 +252,7 @@ public class Scanner(IScanStatus status, IServiceScopeFactory scopeFactory, ILog
                 Document = null!,
                 DocumentPosition = positionInDocument,
                 Page = page,
+                Line = line,
                 PagePosition = positionInPage,
                 Word = null!
             };

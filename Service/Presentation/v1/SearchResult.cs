@@ -13,5 +13,8 @@ public class SearchResult
         public string DocumentName { get; set; } = "";
         public string LinkPath { get; set; } = "";
         public List<int> Pages { get; set; } = [];
+        public List<OccurrenceLocation> Occurrences { get; set; } = [];
     }
+
+    public record OccurrenceLocation(int Page, int? Line);
 }
