@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using PdfMasterIndex.Service.Application.Documents;
 using PdfMasterIndex.Service.Domain.Index;
 using PdfMasterIndex.Service.Infrastructure.Persistence;
 using UglyToad.PdfPig;
@@ -10,7 +11,7 @@ using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 namespace PdfMasterIndex.Service.Presentation.v1;
 
 [ApiController]
-public class DocumentController(IRepository repository) : ControllerBase
+public class DocumentController(IRepository repository, IDocumentService documentService) : ControllerBase
 {
     [HttpGet("/api/v1/documents")]
     public async Task<Document[]> Get() => await repository.Documents.ToArrayAsync();
@@ -18,24 +19,9 @@ public class DocumentController(IRepository repository) : ControllerBase
     [HttpGet("/api/v1/documents/{id}")]
     public async Task<IActionResult> Get(Guid id)
     {
-        var result = await repository.Documents
-                                     .Include(x => x.ScanPath)
-                                     .SingleOrDefaultAsync(x => x.Id == id);
-
-        if (result == null)
-        {
-            return NotFound();
-        }
-
-        var filePath = Path.Combine(result.ScanPath.Path, result.FilePath);
-
-        if (!System.IO.File.Exists(filePath))
-        {
-            return NotFound();
-        }
-
-        var stream = System.IO.File.OpenRead(filePath);
-        return File(stream, "application/pdf", result.Name);
+        var document = await documentService.OpenStreamAsync(id);
+        if (document == null) return NotFound();
+        return File(document.Stream, "application/pdf", document.Name);
     }
 
     [HttpGet("/api/v1/documents/{id}/pages")]
@@ -149,14 +135,10 @@ public class DocumentController(IRepository repository) : ControllerBase
 
     private async Task<IActionResult> WithPdf(Guid id, Func<PdfDocument, IActionResult> action)
     {
-        var document = await repository.Documents.Include(x => x.ScanPath).SingleOrDefaultAsync(x => x.Id == id);
-        if (document == null) return NotFound();
-
-        var filePath = Path.Combine(document.ScanPath.Path, document.FilePath);
         try
         {
-            using var pdf = PdfDocument.Open(filePath);
-            return action(pdf);
+            using var pdf = await documentService.OpenPdfAsync(id);
+            return pdf == null ? NotFound() : action(pdf.Document);
         }
         catch (FileNotFoundException)
         {

@@ -23,5 +23,6 @@
     <File Path="README.MD" />
   </Folder>
   <Project Path="Service/Service.csproj" />
+  <Project Path="Service.Tests/Service.Tests.csproj" />
 
 </Solution>

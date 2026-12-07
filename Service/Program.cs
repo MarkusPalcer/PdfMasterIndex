@@ -7,6 +7,7 @@ using PdfMasterIndex.Service.Domain.Index;
 using PdfMasterIndex.Service.Infrastructure.Logging;
 using PdfMasterIndex.Service.Infrastructure.Persistence;
 using PdfMasterIndex.Service.Presentation.v1;
+using SimpleDateTimeProvider;
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -27,6 +28,7 @@ builder.Services.AddSignalR()
                 });
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();

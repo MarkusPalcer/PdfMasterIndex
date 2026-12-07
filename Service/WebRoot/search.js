@@ -241,6 +241,124 @@ $(() => {
         }
     }
 
+    function positionTooltips() {
+        $searchResultsContainer.find('.page-tooltip:visible').each(function() {
+            this.style.left = '0';
+            this.style.top = '100%';
+            const rect = this.getBoundingClientRect();
+            const margin = 8;
+            const left = Math.max(margin, Math.min(rect.left, document.documentElement.clientWidth - rect.width - margin));
+            const top = Math.max(margin, Math.min(rect.top, document.documentElement.clientHeight - rect.height - margin));
+            this.style.left = `${left - rect.left}px`;
+            this.style.top = `calc(100% + ${top - rect.top}px)`;
+        });
+    }
+
+    function scheduleTooltipPosition() {
+        requestAnimationFrame(positionTooltips);
+    }
+
+    window.addEventListener('resize', scheduleTooltipPosition);
+    window.addEventListener('scroll', scheduleTooltipPosition, true);
+
+    function renderPages($locationLi, location, searchTerm) {
+        const $pages = $locationLi.find('.pages-list');
+        location.pages.forEach((page, index) => {
+            if (index > 0) $pages.append(document.createTextNode(', '));
+            const $page = $('<span>').addClass('page-match');
+            const $pageNumber = $('<span>').attr({ tabindex: '0', role: 'button', 'aria-expanded': 'false' }).text(page);
+            const $tooltip = $('<span>').addClass('page-tooltip');
+            const $content = $('<span>').attr('aria-live', 'polite');
+            const $close = $('<button type="button">').addClass('tooltip-close').attr('aria-label', 'Close context').text('×');
+            function closeTooltip(e) {
+                e.stopPropagation();
+                $page.removeClass('tooltip-pinned').addClass('tooltip-closed');
+                $pageNumber.attr('aria-expanded', 'false');
+                if (document.activeElement && $page[0].contains(document.activeElement)) document.activeElement.blur();
+            }
+            $close.on('click', closeTooltip);
+            $tooltip.append($close, $content);
+            $page.append($pageNumber, $tooltip);
+            $pages.append($page);
+
+            let loaded = false;
+            let loading = false;
+            async function loadMatches() {
+                if (loaded || loading) return;
+                loading = true;
+                $content.empty().text('Loading context…');
+                const occurrences = (location.occurrences || []).filter(occurrence => occurrence.page === page);
+                const lines = [...new Set(occurrences.map(occurrence => occurrence.line))];
+                try {
+                    const contexts = await Promise.allSettled(lines.map(async line => {
+                        if (line == null) return { line, response: null };
+                        const url = `/api/v1/documents/${encodeURIComponent(location.documentId)}/pages/${page}/lines/${line}/around`;
+                        return { line, response: await $.getJSON(url) };
+                    }));
+                    $content.empty();
+                    if (contexts.length === 0) $content.text('No match locations available.');
+                    contexts.forEach((result, index) => {
+                        const $context = $('<span>').addClass('match-context');
+                        const $open = $('<button type="button">').addClass('match-open').attr({ title: 'Open PDF at this page', 'aria-label': `Open PDF at page ${page}` }).text('🗗');
+                        if (result.status === 'rejected') {
+                            $context.text(`Could not load line ${lines[index]}. Move away and try again.`);
+                        } else if (result.value.line == null) {
+                            $context.text('Line unavailable; reindex the document to enable context.');
+                        } else {
+                            const { line, response } = result.value;
+                            $context.append($('<strong>').text(`Page ${page}, line ${line}`));
+                            response.lines.forEach(contextLine => {
+                                const $line = $('<span>').addClass('context-line');
+                                if (contextLine.page === page && contextLine.line === line) $line.addClass('selected');
+                                $line.append($('<span>').addClass('context-position').text(`${contextLine.page}:${contextLine.line} `));
+                                $line.append($('<span>').text(contextLine.text));
+                                $context.append($line);
+                            });
+                        }
+                        $open.on('click', function(e) {
+                            closeTooltip(e);
+                            if (window.showDocumentOverlay) window.showDocumentOverlay(location, searchTerm, page);
+                        });
+                        $context.prepend($open);
+                        $content.append($context);
+                    });
+                    loaded = contexts.every(result => result.status === 'fulfilled');
+                } catch (err) {
+                    $content.text('Could not load context. Move away and try again.');
+                } finally {
+                    loading = false;
+                    scheduleTooltipPosition();
+                }
+            }
+            $page.on('mouseenter focusin', function() {
+                if ($searchResultsContainer.find('.tooltip-pinned').not($page).length) return;
+                $page.removeClass('tooltip-closed');
+                loadMatches();
+                scheduleTooltipPosition();
+            });
+            function pinTooltip() {
+                const $previous = $searchResultsContainer.find('.tooltip-pinned').not($page);
+                $previous.removeClass('tooltip-pinned').addClass('tooltip-closed');
+                $previous.children('[role="button"]').attr('aria-expanded', 'false');
+                $page.removeClass('tooltip-closed').addClass('tooltip-pinned');
+                $pageNumber.attr('aria-expanded', 'true');
+                loadMatches();
+                scheduleTooltipPosition();
+            }
+            $page.on('click', function(e) {
+                if (e.target === this || e.target === this.firstChild) {
+                    pinTooltip();
+                }
+            });
+            $pageNumber.on('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    pinTooltip();
+                }
+            });
+        });
+    }
+
     function renderResults(response) {
         const results = response.results;
         const durationMs = response.durationMs;
@@ -270,7 +388,7 @@ $(() => {
                 const $locationLi = $(locationTemplate);
                 $locationLi.find('.document-name').text(location.documentName);
                 const $link = $locationLi.find('.document-link');
-                $locationLi.find('.pages-list').text(location.pages.join(', '));
+                renderPages($locationLi, location, result.word);
                 
                 $link.on('click', function(e) {
                     e.preventDefault();

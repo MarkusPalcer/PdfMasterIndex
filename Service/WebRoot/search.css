@@ -229,6 +229,75 @@
     font-size: 0.8em;
 }
 
+.page-match {
+    position: relative;
+    cursor: help;
+}
+
+.page-tooltip {
+    display: none;
+    position: absolute;
+    z-index: 10;
+    top: 100%;
+    left: 0;
+    box-sizing: border-box;
+    width: min(600px, 80vw, calc(100vw - 16px));
+    max-height: min(60vh, calc(100vh - 16px));
+    overflow: auto;
+    padding: 10px;
+    color: #333;
+    background: #fcf5e5;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    box-shadow: 0 6px 16px #0006;
+    font-size: 1.1em;
+}
+
+#search-results-container:not(:has(.tooltip-pinned)) .page-match:not(.tooltip-closed):hover .page-tooltip,
+#search-results-container:not(:has(.tooltip-pinned)) .page-match:not(.tooltip-closed):focus-within .page-tooltip,
+.page-match.tooltip-pinned .page-tooltip {
+    display: block;
+}
+
+.tooltip-close,
+.match-open {
+    display: none;
+}
+
+.tooltip-pinned .tooltip-close,
+.tooltip-pinned .match-open {
+    display: inline-block;
+}
+
+.tooltip-close {
+    float: right;
+    cursor: pointer;
+}
+
+.match-open {
+    margin-right: 5px;
+    cursor: pointer;
+}
+
+.match-context {
+    display: block;
+    margin-bottom: 10px;
+}
+
+.context-line {
+    display: block;
+    white-space: pre-wrap;
+}
+
+.context-line.selected {
+    font-weight: bold;
+}
+
+.context-position {
+    color: #9e9e9e;
+    font-size: 0.8em;
+}
+
 @media (max-width: 600px) {
     .search-container {
         width: 100%;

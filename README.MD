@@ -75,3 +75,14 @@ Even then - sometimes it might be easiest to just screencast what you did, so I 
 ## License
 
 MIT License - see [LICENSE](LICENSE)
+
+# Document cache
+
+`DocumentCache:SlidingExpirationSeconds` (default: 300) sets the idle timeout;
+`DocumentCache:MaxSizeMB` (default: 1024) limits cached PDF bytes in MiB.
+Both values must be positive. The least recently accessed documents are evicted
+when the limit is exceeded. A document larger than the limit is served but not
+retained; it can evict older documents. Changes to a file become visible after
+its cache entry expires or is evicted. Active streams can keep evicted bytes
+alive, so the limit is not a limit on total process memory. Expired entries are
+removed on access or by a periodic cleanup (at most ten seconds later).

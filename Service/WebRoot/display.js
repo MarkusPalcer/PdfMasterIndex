@@ -239,13 +239,13 @@ $(async () => {
         });
     }
 
-    window.showDocumentOverlay = function(item, searchTerm) {
+    window.showDocumentOverlay = function(item, searchTerm, initialPage) {
         $pdfLoadingSpinner.addClass('visible');
         currentLoadingTask = pdfjsLib.getDocument(item.linkPath);
         currentLoadingTask.promise.then(function (pdfDoc) {
             const $pageList = $('.overlay-pagelist');
             $pageList.empty();
-            let currentPageNumber = item.pages[0];
+            let currentPageNumber = initialPage ?? item.pages[0];
 
             function renderPage(pageNum) {
                 if (currentRenderTask) {
