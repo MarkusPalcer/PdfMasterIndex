@@ -57,6 +57,12 @@ body {
     color: #7a5347;
 }
 
+.version-info {
+    align-self: center;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
 .hidden {
     display: none;
 }

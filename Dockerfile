@@ -15,7 +15,9 @@ RUN dotnet build "./Service.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./Service.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+ARG BUILD_VERSION=0.0.0.0-dev
+ARG GIT_SHA=
+RUN VERSION="${BUILD_VERSION#v}" && if [ -n "$GIT_SHA" ]; then dotnet publish "./Service.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false /p:Version="$VERSION" /p:InformationalVersion="$VERSION+$GIT_SHA"; else dotnet publish "./Service.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false /p:Version="$VERSION" /p:InformationalVersion="$VERSION"; fi
 
 FROM base AS final
 WORKDIR /app

@@ -12,6 +12,7 @@ $(async () => {
         });
         
         initializeSettingsWritableStatus();
+        initializeVersionInfo();
     } catch (err) {
         console.error("Failed to load navigation:", err);
     }
@@ -28,6 +29,18 @@ function updateWarningPanel(isWritable) {
         } else {
             $('#settings-writable-warning').addClass('hidden');
         }
+    }
+}
+
+async function initializeVersionInfo() {
+    try {
+        const info = await $.get('/api/v1/version');
+        const display = info.sha ? `${info.version}-${info.sha}` : info.version;
+        $('#version-info')
+            .text(display)
+            .attr('title', display);
+    } catch (err) {
+        console.error("Failed to fetch application version:", err);
     }
 }
 

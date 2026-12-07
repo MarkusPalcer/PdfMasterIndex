@@ -7,6 +7,9 @@
         <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
         <RootNamespace>PdfMasterIndex.Service</RootNamespace>
         <AssemblyName>PdfMasterIndex.Service</AssemblyName>
+        <Version Condition="'$(Version)' == ''">0.0.0.0-dev</Version>
+        <InformationalVersion Condition="'$(InformationalVersion)' == ''">$(Version)</InformationalVersion>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
         <ServerGarbageCollection>true</ServerGarbageCollection>
     </PropertyGroup>
 

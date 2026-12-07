@@ -20,8 +20,12 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Publish
+        env:
+          BUILD_VERSION: ${{ github.ref_name }}
+          GIT_SHA: ${{ github.sha }}
         run: |
-          dotnet publish Service/Service.csproj -c Release -o ./publish
+          VERSION="${BUILD_VERSION#v}"
+          dotnet publish Service/Service.csproj -c Release -o ./publish /p:Version="$VERSION" /p:InformationalVersion="$VERSION+$GIT_SHA" /p:IncludeSourceRevisionInInformationalVersion=false
           cd publish
           zip -r ../PdfMasterIndex-${{ github.ref_name }}.zip .
 
