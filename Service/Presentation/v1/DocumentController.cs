@@ -7,6 +7,7 @@ using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("DocumentNavigation.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Service.Tests")]
 
 namespace PdfMasterIndex.Service.Presentation.v1;
 
@@ -35,7 +36,7 @@ public class DocumentController(IRepository repository, IDocumentService documen
         if (page > pdf.NumberOfPages) return NotFound();
 
         var text = ContentOrderTextExtractor.GetText(pdf.GetPage(page));
-        return Ok(new { page, text, lines = GetLines(text), links = new { lines = $"/api/v1/documents/{id}/pages/{page}/lines" } });
+        return Ok(new { page, text, lines = PdfTextLines.GetLines(text), links = new { lines = $"/api/v1/documents/{id}/pages/{page}/lines" } });
     });
 
     [HttpGet("/api/v1/documents/{id}/pages/{page}/lines")]
@@ -43,7 +44,7 @@ public class DocumentController(IRepository repository, IDocumentService documen
     {
         if (page < 1) return BadRequest("Page numbers are one-based.");
         if (page > pdf.NumberOfPages) return NotFound();
-        var lineCount = GetLines(pdf, page).Length;
+        var lineCount = PdfTextLines.GetLines(pdf, page).Length;
         return Ok(new
         {
             page,
@@ -81,7 +82,7 @@ public class DocumentController(IRepository repository, IDocumentService documen
         if (page < 1 || line < 1) return BadRequest("Page and line numbers are one-based.");
         if (page > pdf.NumberOfPages) return NotFound();
 
-        var lines = GetLines(pdf, page);
+        var lines = PdfTextLines.GetLines(pdf, page);
         if (line > lines.Length) return NotFound();
 
         if (direction != 0)
@@ -91,7 +92,7 @@ public class DocumentController(IRepository repository, IDocumentService documen
             {
                 page += direction;
                 if (page < 1 || page > pdf.NumberOfPages) return NotFound();
-                lines = GetLines(pdf, page);
+                lines = PdfTextLines.GetLines(pdf, page);
                 line = direction > 0 ? 1 : lines.Length;
             }
         }
@@ -107,7 +108,7 @@ public class DocumentController(IRepository repository, IDocumentService documen
 
         var cache = new Dictionary<int, string[]>();
         string[] Lines(int number) => cache.TryGetValue(number, out var value)
-            ? value : cache[number] = GetLines(pdf, number);
+            ? value : cache[number] = PdfTextLines.GetLines(pdf, number);
         if (line > Lines(page).Length) return NotFound();
 
         var group = LineNavigation.GetGroup(pdf.NumberOfPages, Lines, new LinePosition(page, line), before, after);
@@ -121,17 +122,6 @@ public class DocumentController(IRepository repository, IDocumentService documen
 
     private static string LinePath(Guid id, LinePosition position) =>
         $"/api/v1/documents/{id}/pages/{position.Page}/lines/{position.Line}";
-
-    private static string[] GetLines(PdfDocument pdf, int page) =>
-        GetLines(ContentOrderTextExtractor.GetText(pdf.GetPage(page)));
-
-    private static string[] GetLines(string text)
-    {
-        var lines = new List<string>();
-        using var reader = new StringReader(text);
-        while (reader.ReadLine() is { } line) lines.Add(line);
-        return lines.ToArray();
-    }
 
     private async Task<IActionResult> WithPdf(Guid id, Func<PdfDocument, IActionResult> action)
     {
@@ -201,47 +191,5 @@ public class DocumentController(IRepository repository, IDocumentService documen
         await repository.SaveChangesAsync();
         
         return NoContent();
-    }
-}
-
-internal readonly record struct LinePosition(int Page, int Line);
-
-internal static class LineNavigation
-{
-    internal sealed record Group(LinePosition[] Lines, LinePosition? Before, LinePosition? After);
-
-    internal static Group GetGroup(int pageCount, Func<int, string[]> getLines, LinePosition selected, int before, int after)
-    {
-        LinePosition? Move(LinePosition position, int direction)
-        {
-            var page = position.Page;
-            var line = position.Line + direction;
-            while (page >= 1 && page <= pageCount)
-            {
-                var count = getLines(page).Length;
-                if (line >= 1 && line <= count) return new LinePosition(page, line);
-                page += direction;
-                if (page < 1 || page > pageCount) return null;
-                line = direction > 0 ? 1 : getLines(page).Length;
-            }
-            return null;
-        }
-
-        var lines = new LinkedList<LinePosition>();
-        lines.AddFirst(selected);
-        var current = selected;
-        for (var i = 0; i < before && Move(current, -1) is { } previous; i++)
-        {
-            lines.AddFirst(previous);
-            current = previous;
-        }
-        var preceding = Move(current, -1);
-        current = selected;
-        for (var i = 0; i < after && Move(current, 1) is { } next; i++)
-        {
-            lines.AddLast(next);
-            current = next;
-        }
-        return new Group(lines.ToArray(), preceding, Move(current, 1));
     }
 }

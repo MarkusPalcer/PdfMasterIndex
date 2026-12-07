@@ -2,6 +2,9 @@ using System.Reflection;
 using AutoInterfaceAttributes;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.AspNetCore;
+using ModelContextProtocol.Server;
+using PdfMasterIndex.Service.Application.Documents;
 using PdfMasterIndex.Service.Attributes;
 using PdfMasterIndex.Service.Domain.Index;
 using PdfMasterIndex.Service.Infrastructure.Logging;
@@ -28,6 +31,10 @@ builder.Services.AddSignalR()
                 });
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddMcpServer()
+                .WithHttpTransport()
+                .WithToolsFromAssembly();
+builder.Services.AddTransient<DocumentExcerptService>();
 builder.Services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 
 builder.Logging.ClearProviders();
@@ -68,6 +75,7 @@ app.Use(async (context, next) =>
 });
 app.UseAuthorization();
 app.MapControllers();
+app.MapMcp("/mcp");
 app.MapFallbackToFile("index.html");
 app.MapHub<ScanHub>("/scan-hub");
 app.MapHub<LogHub>("/log-hub");
