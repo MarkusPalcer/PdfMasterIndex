@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
 using PdfMasterIndex.Service.Application.Documents;
-using PdfMasterIndex.Service.Domain.Index;
 using PdfMasterIndex.Service.Infrastructure.Persistence;
 
 namespace PdfMasterIndex.Service.Presentation.Mcp;
@@ -42,9 +41,9 @@ public sealed class IndexMcpTools(IRepository repository, IDocumentService docum
         return new IndexFilters(tags, directories);
     }
 
-    [McpServerTool(Name = "search_documents"), Description("Searches indexed words by substring and returns matching document IDs, directory IDs, page and line coordinates, and the matching PDF text line when available. Tag and directory filters are optional; tagMode is 'or' or 'and'.")]
+    [McpServerTool(Name = "search_documents"), Description("Searches indexed words by a single word or word fragment (no phrases or whitespace) and returns matching document IDs, directory IDs, page and line coordinates, and the matching PDF text line when available. Tag and directory filters are optional; tagMode is 'or' or 'and'.")]
     public async Task<SearchHit[]> SearchDocuments(
-        [Description("Keyword or word fragment to find in the index.")] string query,
+        [Description("A single word or word fragment to find in the index; whitespace and multi-word phrases are not allowed.")] string query,
         [Description("Optional directory IDs from list_tags_and_directories to narrow results by directory.")] Guid[]? directoryIds = null,
         [Description("Optional tag IDs from list_tags_and_directories to narrow results by topic.")] Guid[]? tagIds = null,
         [Description("Use 'or' to match any selected tag or 'and' to require all selected tags; defaults to 'or'.")] string tagMode = "or",
@@ -59,8 +58,13 @@ public sealed class IndexMcpTools(IRepository repository, IDocumentService docum
         }
 
         if (string.IsNullOrWhiteSpace(query)) return [];
+        query = query.Trim();
+        if (query.Any(char.IsWhiteSpace))
+        {
+            throw new ArgumentException("query must be a single word or word fragment without whitespace.", nameof(query));
+        }
 
-        IQueryable<Occurrence> search = repository.Occurrences
+        var search = repository.Occurrences
                                                   .AsNoTracking()
                                                   .Include(x => x.Word)
                                                   .Include(x => x.Document)

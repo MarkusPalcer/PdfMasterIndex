@@ -132,6 +132,15 @@ public class IndexMcpToolsTests
     }
 
     [Test]
+    public async Task Search_rejects_queries_containing_multiple_words()
+    {
+        var search = () => tools.SearchDocuments("invoice report", cancellationToken: CancellationToken.None);
+
+        await search.Should().ThrowAsync<ArgumentException>()
+                     .WithMessage("query must be a single word or word fragment without whitespace. (Parameter 'query')");
+    }
+
+    [Test]
     public async Task Search_or_tag_mode_includes_a_match_with_either_document_or_directory_tag()
     {
         var results = await tools.SearchDocuments("invoice", tagIds: [documentTagId, sharedTagId], tagMode: "or");
